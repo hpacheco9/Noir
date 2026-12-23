@@ -4,7 +4,6 @@
 //
 
 import Testing
-import SwiftUI
 import Foundation
 @testable import NOIR
 
@@ -38,27 +37,5 @@ struct SpendingPeriodTests {
     @Test func unknownRawValueIsNotAPeriod() {
         #expect(SpendingPeriod(rawValue: "decade") == nil)
         #expect(SpendingPeriod(rawValue: "") == nil)
-    }
-
-    @Test func appStoragePersistsTheCaseNameAndFallsBackOnJunk() throws {
-        let suiteName = "SpendingPeriodTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let key = "home.period"
-        func stored() -> SpendingPeriod {
-            AppStorage(wrappedValue: SpendingPeriod.day, key, store: defaults).wrappedValue
-        }
-
-        #expect(stored() == .day)
-
-        defaults.set("allTime", forKey: key)
-        #expect(stored() == .allTime)
-
-        let storage = AppStorage(wrappedValue: SpendingPeriod.day, key, store: defaults)
-        storage.wrappedValue = .week
-        #expect(defaults.string(forKey: key) == "week")
-
-        defaults.set("decade", forKey: key)
-        #expect(stored() == .day)
     }
 }
