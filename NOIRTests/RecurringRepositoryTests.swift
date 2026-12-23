@@ -472,6 +472,31 @@ extension CategoryBreakdownRepositoryTests {
             }
         }
 
+        // The expense itself covers its day, whatever the time it is saved: the schedule is kept at noon, so a save
+        // in the morning must not make the same day due again.
+        @Test(arguments: [0, 9, 12, 18])
+        func theDayOfTheExpenseIsNeverDueAgain(hour: Int) async throws {
+            try await isolated { _ in
+                let container = try makeContainer()
+                let repository = ExpenseRepository(modelContainer: container)
+                let now = day(2026, 5, 20, hour: hour)
+
+                let today = try #require(try await saveExpense(repository, date: now, now: now, repeating: .monthly))
+                #expect(today.nextDueDate == noon(2026, 6, 20))
+                #expect(!RecurringExpense.isDue(today.nextDueDate, now: now, calendar: utc))
+
+                // Dated ahead: the first repeat comes after that day, not on it.
+                let ahead = day(2026, 5, 25, hour: hour)
+                let later = try #require(try await saveExpense(repository, date: ahead, now: now, repeating: .weekly))
+                #expect(later.nextDueDate == noon(2026, 6, 1))
+
+                // Dated back on the same day of the month: today's repeat is not a backlog to catch up on.
+                let back = day(2026, 3, 20, hour: hour)
+                let earlier = try #require(try await saveExpense(repository, date: back, now: now, repeating: .monthly))
+                #expect(earlier.nextDueDate == noon(2026, 6, 20))
+            }
+        }
+
         @Test func addingAnExpenseWithoutRepeatCreatesNoTemplate() async throws {
             try await isolated { _ in
                 let container = try makeContainer()
