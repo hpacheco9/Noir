@@ -14,7 +14,7 @@ enum WidgetSnapshotPublisher {
               let month = SpendingPeriod.month.dateInterval(now: now) else { return }
         do {
             let (total, days) = try await repository.perform {
-                (try await $0.overviewChart(period: .month, now: now).total, try await $0.cumulativeDays(in: month))
+                (try await $0.monthTotal(now: now), try await $0.cumulativeDays(in: month))
             }
             let snapshot = MonthTotalSnapshot(
                 month: month,

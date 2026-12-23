@@ -45,8 +45,7 @@ struct ExpenseAmountTests {
 }
 
 extension CategoryBreakdownRepositoryTests {
-    /// Writes through `repository.save` with memos in an isolated suite. Nested in the serialized suite because
-    /// saves move the memo generation it checks.
+    /// Writes through `repository.save`.
     @Suite
     struct SaveAmountGuardTests {
         private func makeContainer() throws -> ModelContainer {
@@ -54,12 +53,6 @@ extension CategoryBreakdownRepositoryTests {
                 for: Expense.self, CustomCategory.self, BuiltInCategoryOverride.self, RecurringExpense.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true)
             )
-        }
-
-        private func withIsolatedMemos(_ body: () async throws -> Void) async throws {
-            let suite = "NOIRTests.amount.\(UUID().uuidString)"
-            defer { UserDefaults().removePersistentDomain(forName: suite) }
-            try await OverviewMemoStore.$suiteName.withValue(suite) { try await body() }
         }
 
         private func save(_ amount: Double, id: PersistentIdentifier?, to repository: ExpenseRepository) async throws {
@@ -72,14 +65,12 @@ extension CategoryBreakdownRepositoryTests {
         @Test(arguments: [Double.infinity, Expense.maxAmount.nextUp])
         func insertRejectsUnusableAmountsAndStoresNothing(amount: Double) async throws {
             let container = try makeContainer()
-            try await withIsolatedMemos {
-                let repository = ExpenseRepository(modelContainer: container)
-                await #expect(throws: RepositoryError.invalidAmount) {
-                    try await save(amount, id: nil, to: repository)
-                }
-                let stored = try ModelContext(container).fetchCount(FetchDescriptor<Expense>())
-                #expect(stored == 0)
+            let repository = ExpenseRepository(modelContainer: container)
+            await #expect(throws: RepositoryError.invalidAmount) {
+                try await save(amount, id: nil, to: repository)
             }
+            let stored = try ModelContext(container).fetchCount(FetchDescriptor<Expense>())
+            #expect(stored == 0)
         }
 
         @Test(arguments: [Double.infinity, Expense.maxAmount.nextUp])
@@ -90,24 +81,20 @@ extension CategoryBreakdownRepositoryTests {
             try context.save()
             let id = try #require(try context.fetch(FetchDescriptor<Expense>()).first).persistentModelID
 
-            try await withIsolatedMemos {
-                let repository = ExpenseRepository(modelContainer: container)
-                await #expect(throws: RepositoryError.invalidAmount) {
-                    try await save(amount, id: id, to: repository)
-                }
-                let amounts = try ModelContext(container).fetch(FetchDescriptor<Expense>()).map(\.amount)
-                #expect(amounts == [10])
+            let repository = ExpenseRepository(modelContainer: container)
+            await #expect(throws: RepositoryError.invalidAmount) {
+                try await save(amount, id: id, to: repository)
             }
+            let amounts = try ModelContext(container).fetch(FetchDescriptor<Expense>()).map(\.amount)
+            #expect(amounts == [10])
         }
 
         @Test(arguments: ExpenseAmountTests.accepted)
         func insertStoresNormalAmountsAndExactlyTheMax(amount: Double) async throws {
             let container = try makeContainer()
-            try await withIsolatedMemos {
-                try await save(amount, id: nil, to: ExpenseRepository(modelContainer: container))
-                let amounts = try ModelContext(container).fetch(FetchDescriptor<Expense>()).map(\.amount)
-                #expect(amounts == [amount])
-            }
+            try await save(amount, id: nil, to: ExpenseRepository(modelContainer: container))
+            let amounts = try ModelContext(container).fetch(FetchDescriptor<Expense>()).map(\.amount)
+            #expect(amounts == [amount])
         }
     }
 }

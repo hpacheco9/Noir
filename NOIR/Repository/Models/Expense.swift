@@ -8,8 +8,8 @@ import SwiftData
 
 @Model
 final class Expense {
-    // `date`: Home reads are range scans on it. `createdAt`: every overview delta asks for
-    // `createdAt > watermark`, and a full recompute reads the newest `createdAt`; both would otherwise scan the table.
+    // `date`: Home and Dashboard reads are range scans on it, Search sorts by it. No query needs the `createdAt` index
+    // any more; it stays because dropping it would migrate every store for no gain.
     #Index<Expense>([\.date], [\.createdAt])
 
     @Attribute(.unique) var id: UUID
@@ -19,7 +19,6 @@ final class Expense {
     var categoryRawValue: String
     var expenseDescription: String
     /// When the row was inserted (never edited). The default is what rows from before this property get on migration.
-    /// Overview memos use it, not `date`, to find "new since last time": the Shortcut can add past-dated expenses.
     var createdAt: Date = Date.distantPast
     /// Name of the card that paid; empty = no card.
     var card: String = ""

@@ -9,9 +9,7 @@ import SwiftData
 @testable import NOIR
 
 extension CategoryBreakdownRepositoryTests {
-    // The real loader (no injected one) against an in-memory store, with memos in an isolated suite.
-    // Real `now` and `Calendar.current`, like the app. Nested in the serialized `CategoryBreakdownRepositoryTests`,
-    // which checks that the memo generation stays put.
+    // The real loader (no injected one) against an in-memory store. Real `now` and `Calendar.current`, like the app.
     @Suite
     struct MainViewModelLoaderTests {
         private func loaded(_ viewModel: MainViewModel) -> OverviewSnapshot? {
@@ -34,26 +32,24 @@ extension CategoryBreakdownRepositoryTests {
 
             let suite = "NOIRTests.loader.\(UUID().uuidString)"
             defer { UserDefaults().removePersistentDomain(forName: suite) }
-            try await OverviewMemoStore.$suiteName.withValue(suite) {
-                let viewModel = MainViewModel(model: container, defaults: UserDefaults(suiteName: suite)!)
+            let viewModel = MainViewModel(model: container, defaults: UserDefaults(suiteName: suite)!)
 
-                viewModel.selectPeriod(.month)
-                await viewModel.fetchData()
-                let monthSnapshot = try #require(loaded(viewModel))
-                #expect(monthSnapshot.period == .month)
-                #expect(monthSnapshot.total == 10)
-                #expect(monthSnapshot.monthTotal == 10)
-                #expect(monthSnapshot.latest.count == 2)
-                #expect(monthSnapshot.hasAnyExpenses)
+            viewModel.selectPeriod(.month)
+            await viewModel.fetchData()
+            let monthSnapshot = try #require(loaded(viewModel))
+            #expect(monthSnapshot.period == .month)
+            #expect(monthSnapshot.total == 10)
+            #expect(monthSnapshot.monthTotal == 10)
+            #expect(monthSnapshot.latest.count == 2)
+            #expect(monthSnapshot.hasAnyExpenses)
 
-                viewModel.selectPeriod(.allTime)
-                await viewModel.fetchData()
-                let allTimeSnapshot = try #require(loaded(viewModel))
-                #expect(allTimeSnapshot.period == .allTime)
-                #expect(allTimeSnapshot.total == 50)
-                // The budget is monthly whatever period Home shows.
-                #expect(allTimeSnapshot.monthTotal == 10)
-            }
+            viewModel.selectPeriod(.allTime)
+            await viewModel.fetchData()
+            let allTimeSnapshot = try #require(loaded(viewModel))
+            #expect(allTimeSnapshot.period == .allTime)
+            #expect(allTimeSnapshot.total == 50)
+            // The budget is monthly whatever period Home shows.
+            #expect(allTimeSnapshot.monthTotal == 10)
         }
     }
 }

@@ -33,13 +33,9 @@ View → `@Observable` view model → `ExpenseRepositoryProvider` → `ExpenseRe
 - Never let a `@Model` object leave the repository: return DTOs, and identify expenses by `PersistentIdentifier`.
 - In the repository, save with `commit()`, which rolls back on failure.
 - A new `@Model` must be added to the schema in `NOIRApp.sharedModelContainer`. There is no versioned schema or migration plan: give new properties default values.
+- Never edit an expense's `createdAt`.
 - Amounts are stored as `Double` and summed as `Decimal`. Validate with `Expense.isValidAmount`.
 - Categories are string keys: a built-in raw value or `custom:<uuid>`. Unknown keys fall back to `food`. Never change existing raw values (`shopping` is stored as `"clothing"`). Edits to built-ins live in `BuiltInCategoryOverride`.
-
-### Overview memos
-Home chart totals are cached per period in `OverviewMemoStore` and updated from rows with a newer `createdAt`.
-- Repository writes to expense dates, amounts or rows must be wrapped in `beginWrite()` and `finishWrite(old:new:)`, or `cancelWrite()` on failure.
-- Never edit an expense's `createdAt`.
 
 ### Refreshing screens
 After a write, post `.expensesDidChange`, `.categoriesDidChange` or `.recurringDidChange`; screens and the widget publisher listen for them. Category changes that affect how expenses look post both of the first two.
@@ -67,7 +63,7 @@ After a write, post `.expensesDidChange`, `.categoriesDidChange` or `.recurringD
 - **Currency:** format through `CurrencyPreference`, never directly: each currency uses its own locale.
 - **Preferences:** `UserDefaults` keys are constants on their type (`CurrencyPreference.storageKey`), never inline strings.
 - **Isolation:** mark pure value types and helpers used off the main actor `nonisolated`.
-- **Tests:** in-memory `ModelContainer` with all four models. Isolate defaults with a temporary suite, using the `@TaskLocal` suite names on `OverviewMemoStore`, `SavedCards` and `ExpenseIntentSaver`.
+- **Tests:** in-memory `ModelContainer` with all four models. Isolate defaults with a temporary suite, using the `@TaskLocal` suite names on `SavedCards` and `ExpenseIntentSaver`.
 
 ## Git
 Work happens on `develop`. Messages use `feat:`, `fix:`, `test:` or `docs:`, with no Jira keys.

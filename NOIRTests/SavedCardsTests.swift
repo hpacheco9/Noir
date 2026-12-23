@@ -8,8 +8,7 @@ import Foundation
 import SwiftData
 @testable import NOIR
 
-/// In-memory store, rows inserted straight into a `ModelContext`: `repository.save` would write the overview memo
-/// to `UserDefaults.standard`.
+/// In-memory store, rows inserted straight into a `ModelContext`.
 struct SavedCardsTests {
     private func makeContainer() throws -> ModelContainer {
         try ModelContainer(
@@ -160,8 +159,7 @@ struct SavedCardsTests {
 }
 
 extension CategoryBreakdownRepositoryTests {
-    /// Writes through `repository.save` with memos in an isolated suite. Nested in the serialized suite because
-    /// saves move the memo generation it checks.
+    /// Writes through `repository.save`, with the remembered cards in an isolated suite.
     @Suite
     struct CardSaveTests {
         @Test func saveStoresAndUpdatesTheCard() async throws {
@@ -172,7 +170,7 @@ extension CategoryBreakdownRepositoryTests {
             let suite = "NOIRTests.cards.\(UUID().uuidString)"
             defer { UserDefaults().removePersistentDomain(forName: suite) }
 
-            try await OverviewMemoStore.$suiteName.withValue(suite) { try await SavedCards.$suiteName.withValue(suite) {
+            try await SavedCards.$suiteName.withValue(suite) {
                 let repository = ExpenseRepository(modelContainer: container)
                 try await repository.save(
                     id: nil, amount: 5, name: "Lunch", date: .now,
@@ -189,7 +187,7 @@ extension CategoryBreakdownRepositoryTests {
                 #expect(try await repository.fetchCards() == ["Amex", "Visa"])
                 let page = try await repository.fetchPage(query: "", offset: 0, limit: 10)
                 #expect(page.map(\.card) == ["Amex"])
-            } }
+            }
         }
     }
 }

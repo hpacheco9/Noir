@@ -10,8 +10,7 @@ import UserNotifications
 @testable import NOIR
 
 extension CategoryBreakdownRepositoryTests {
-    // Nested in the serialized suite because adding an occurrence moves the memo generation it checks.
-    // Memos and remembered cards live in a throwaway UserDefaults suite, never `.standard`.
+    // Remembered cards live in a throwaway UserDefaults suite, never `.standard`.
     @Suite
     struct RecurringRepositoryTests {
         private func calendar(_ zone: String = "UTC") -> Calendar {
@@ -47,9 +46,7 @@ extension CategoryBreakdownRepositoryTests {
             let defaults = UserDefaults(suiteName: suite)!
             defaults.set("EUR", forKey: CurrencyPreference.storageKey)
             defer { defaults.removePersistentDomain(forName: suite) }
-            try await OverviewMemoStore.$suiteName.withValue(suite) {
-                try await SavedCards.$suiteName.withValue(suite) { try await body(defaults) }
-            }
+            try await SavedCards.$suiteName.withValue(suite) { try await body(defaults) }
         }
 
         @discardableResult
@@ -243,7 +240,7 @@ extension CategoryBreakdownRepositoryTests {
 
         // MARK: Stale ids
 
-        @Test func aStaleIdThrowsNotFoundEverywhereAndLeavesNoWriteInFlight() async throws {
+        @Test func aStaleIdThrowsNotFoundEverywhere() async throws {
             try await isolated { _ in
                 let container = try makeContainer()
                 let repository = ExpenseRepository(modelContainer: container)
@@ -262,10 +259,6 @@ extension CategoryBreakdownRepositoryTests {
                 }
                 #expect(try expenses(in: container).isEmpty)
                 #expect(try templates(in: container).isEmpty)
-
-                // A write left in flight would stop this load from saving its memo.
-                _ = try await repository.overviewChart(period: .month)
-                #expect(OverviewMemoStore.load(.month) != nil)
             }
         }
 
@@ -276,7 +269,6 @@ extension CategoryBreakdownRepositoryTests {
                 let container = try makeContainer()
                 let repository = ExpenseRepository(modelContainer: container)
                 let id = try insertTemplate(start: noon(2026, 3, 12), into: container)
-                let generation = OverviewMemoStore.generation
 
                 // Due on the 12th: still tomorrow on the 11th.
                 let before = day(2026, 3, 11, hour: 8)
@@ -284,7 +276,6 @@ extension CategoryBreakdownRepositoryTests {
                 await #expect(throws: RepositoryError.notDue) { try await repository.skipDueOccurrence(id: id, now: before, calendar: utc) }
                 #expect(try expenses(in: container).isEmpty)
                 #expect(try templates(in: container).first?.nextDueDate == noon(2026, 3, 12))
-                #expect(OverviewMemoStore.generation == generation)
 
                 // The same day, even before noon, it is due.
                 let sameDay = day(2026, 3, 12, hour: 8)
@@ -369,7 +360,7 @@ extension CategoryBreakdownRepositoryTests {
             }
         }
 
-        @Test func addCountsInTheOverviewMemo() async throws {
+        @Test func addCountsInTheMonthTotal() async throws {
             try await isolated { _ in
                 let container = try makeContainer()
                 let repository = ExpenseRepository(modelContainer: container)
@@ -378,15 +369,11 @@ extension CategoryBreakdownRepositoryTests {
 
                 let before = try await repository.overviewChart(period: .month)
                 #expect(before.total == 0)
-                let generation = OverviewMemoStore.generation
 
                 try await repository.addDueOccurrence(id: id)
 
-                #expect(OverviewMemoStore.generation > generation)
                 let after = try await repository.overviewChart(period: .month)
                 #expect(after.total == 40)
-                // The write finished, so this load could save its memo.
-                #expect(OverviewMemoStore.load(.month)?.total == 40)
                 // A skip adds nothing.
                 try await repository.skipDueOccurrence(id: id, now: month.end.addingTimeInterval(86_400 * 40))
                 #expect(try await repository.overviewChart(period: .month).total == 40)

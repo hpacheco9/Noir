@@ -8,8 +8,7 @@ import Foundation
 import SwiftData
 @testable import NOIR
 
-/// Swipe-to-delete in Search. Rows are read from an in-memory store; the delete itself is injected, because the
-/// repository's delete adjusts Home's overview memos in `UserDefaults.standard`.
+/// Swipe-to-delete in Search. Rows are read from an in-memory store; the delete itself is injected, so it can fail.
 @MainActor
 struct SearchViewModelDeleteTests {
     private final class Recorder {

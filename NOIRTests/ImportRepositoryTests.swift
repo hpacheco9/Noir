@@ -9,8 +9,7 @@ import SwiftData
 @testable import NOIR
 
 extension CategoryBreakdownRepositoryTests {
-    // `duplicateIndices` and `importExpenses` on an in-memory store. Nested in the serialized
-    // `CategoryBreakdownRepositoryTests`: an import moves the global memo generation that suite checks.
+    // `duplicateIndices` and `importExpenses` on an in-memory store.
     @Suite
     struct ImportRepositoryTests {
         private var calendar: Calendar {
@@ -57,9 +56,7 @@ extension CategoryBreakdownRepositoryTests {
         private func withIsolatedDefaults(_ body: (String) async throws -> Void) async throws {
             let suite = "NOIRTests.import.\(UUID().uuidString)"
             defer { UserDefaults().removePersistentDomain(forName: suite) }
-            try await OverviewMemoStore.$suiteName.withValue(suite) {
-                try await SavedCards.$suiteName.withValue(suite) { try await body(suite) }
-            }
+            try await SavedCards.$suiteName.withValue(suite) { try await body(suite) }
         }
 
         // MARK: Duplicates
@@ -274,9 +271,9 @@ extension CategoryBreakdownRepositoryTests {
             }
         }
 
-        // MARK: Overview memo
+        // MARK: Overview
 
-        @Test func theOverviewMemoCountsImportedRowsOnItsNextLoad() async throws {
+        @Test func theChartCountsImportedRows() async throws {
             try await withIsolatedDefaults { _ in
                 let container = try makeContainer()
                 let repository = ExpenseRepository(modelContainer: container)
@@ -286,20 +283,11 @@ extension CategoryBreakdownRepositoryTests {
                 )
                 let first = try await repository.overviewChart(period: .month, now: .now, calendar: .current)
                 #expect(first.total == 10)
-                let memo = try #require(OverviewMemoStore.load(.month))
-                #expect(memo.total == 10)
 
                 try await run([row("a", 5.5, .now), row("b", 4.5, .now)], in: container)
 
-                // The memo is not touched by the import; the new rows sit past its watermark and arrive by delta.
-                #expect(OverviewMemoStore.load(.month)?.total == 10)
-                let created = try ModelContext(container).fetch(FetchDescriptor<Expense>(predicate: #Predicate { $0.name != "existing" }))
-                #expect(created.count == 2)
-                #expect(created.allSatisfy { $0.createdAt > memo.watermark })
-
                 let second = try await repository.overviewChart(period: .month, now: .now, calendar: .current)
                 #expect(second.total == 20)
-                #expect(OverviewMemoStore.load(.month)?.total == 20)
 
                 // Control: loading again without an import changes nothing.
                 #expect(try await repository.overviewChart(period: .month, now: .now, calendar: .current).total == 20)

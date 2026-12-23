@@ -8,7 +8,7 @@ import Foundation
 import SwiftData
 @testable import NOIR
 
-// Rows go straight into a `ModelContext`: `repository.save` would write the overview memo to `UserDefaults.standard`.
+// Rows go straight into a `ModelContext`.
 struct RemovedOtherCategoryTests {
     private func makeContainer() throws -> ModelContainer {
         try ModelContainer(

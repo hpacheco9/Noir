@@ -10,8 +10,7 @@ import UserNotifications
 @testable import NOIR
 
 extension CategoryBreakdownRepositoryTests {
-    // Writes through the provider with a fake notification centre. Nested in the serialized suite because
-    // `repository.save` moves the memo generation it checks; memos, cards and the alert state live in a throwaway
+    // Writes through the provider with a fake notification centre. Cards and the alert state live in a throwaway
     // UserDefaults suite, never `.standard`. Dates are "now": the provider checks the current month.
     @Suite
     struct BudgetAlertRepositoryTests {
@@ -41,10 +40,8 @@ extension CategoryBreakdownRepositoryTests {
             let provider = ExpenseRepositoryProvider(
                 container: container, notifications: NotificationService(center: center, defaults: defaults)
             )
-            try await OverviewMemoStore.$suiteName.withValue(suite) {
-                try await SavedCards.$suiteName.withValue(suite) {
-                    try await body(Fixture(container: container, center: center, provider: provider, defaults: defaults))
-                }
+            try await SavedCards.$suiteName.withValue(suite) {
+                try await body(Fixture(container: container, center: center, provider: provider, defaults: defaults))
             }
         }
 

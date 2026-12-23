@@ -5,8 +5,7 @@
 
 import Foundation
 
-/// How one period's expenses are split into chart buckets. This is the ONLY place that maps a date to a bucket,
-/// used by the full recompute, by memo deltas and by memo edit/delete adjustments, so they cannot drift apart.
+/// How one period's expenses are split into chart buckets.
 nonisolated struct BucketLayout: Sendable {
     let period: SpendingPeriod
     /// The range covered; dates outside it belong to no bucket.
@@ -39,8 +38,7 @@ nonisolated struct BucketLayout: Sendable {
 }
 
 nonisolated enum SpendingBuckets {
-    /// Layout for `period` around `now`. Same `now` (and `earliest`/`latest`, see `chartWindow`) => same layout, which
-    /// is what lets a memo rebuild it from `computedAt` and its window.
+    /// Layout for `period` around `now` (`earliest` and `latest`: see `chartWindow`).
     static func layout(
         for period: SpendingPeriod, calendar: Calendar = .current, now: Date = .now,
         earliest: Date? = nil, latest: Date? = nil
@@ -117,23 +115,6 @@ nonisolated enum SpendingBuckets {
                 labels: years.map { String(calendar.component(.year, from: $0)) }
             )
         }
-    }
-
-    /// Adds `entries` (any order) to per-bucket `sums`; entries outside the window are ignored.
-    /// Returns how many were counted and their total.
-    @discardableResult
-    static func accumulate(_ entries: [SpendingEntry], into sums: inout [Decimal], layout: BucketLayout) -> (count: Int, sum: Decimal) {
-        var count = 0
-        var sum = Decimal(0)
-        for entry in entries {
-            if let index = layout.index(for: entry.date) {
-                let amount = Decimal(entry.amount)
-                sums[index] += amount
-                sum += amount
-                count += 1
-            }
-        }
-        return (count, sum)
     }
 
     // Cached: creating a DateFormatter is expensive. DateFormatter is thread-safe.

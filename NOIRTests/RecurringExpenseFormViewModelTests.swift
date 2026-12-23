@@ -8,7 +8,7 @@ import Foundation
 import SwiftData
 @testable import NOIR
 
-// Settings form against an in-memory store; saves and deletes never touch the overview memos.
+// Settings form against an in-memory store.
 struct RecurringExpenseFormViewModelTests {
     private struct Fixture {
         let container: ModelContainer

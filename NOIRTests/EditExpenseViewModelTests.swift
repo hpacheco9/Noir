@@ -8,7 +8,7 @@ import Foundation
 import SwiftData
 @testable import NOIR
 
-/// Edit Expense without writing: a real save or delete adjusts Home's overview memos in `UserDefaults.standard`.
+/// Edit Expense without writing.
 @MainActor
 struct EditExpenseViewModelTests {
     /// An expense in `category`, resolved through `categories` the way the repository does.
