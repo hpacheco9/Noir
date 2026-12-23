@@ -14,12 +14,12 @@ struct SpendingOverviewView: View {
     let selectedPeriod: SpendingPeriod
 
     @State private var selectedLabel: String?
-    /// The period whose bars have grown in.
+    /// The period whose bars are up. Nil until the card first appears, when they are simply there.
     @State private var shownPeriod: SpendingPeriod?
 
     /// The snapshot is still the previous period's.
     private var isLoading: Bool { snapshot.period != selectedPeriod }
-    private var barsVisible: Bool { !isLoading && shownPeriod == snapshot.period }
+    private var barsVisible: Bool { !isLoading && (shownPeriod ?? snapshot.period) == snapshot.period }
 
     private var maxAmount: Double {
         let value = snapshot.points
@@ -101,8 +101,10 @@ struct SpendingOverviewView: View {
         .padding()
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .task(id: snapshot.period) {
+            // This also runs when the card scrolls back in or its tab returns: only a new period grows its bars.
+            guard shownPeriod != nil else { return shownPeriod = snapshot.period }
+            guard shownPeriod != snapshot.period else { return }
             selectedLabel = nil
-            shownPeriod = nil
             try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled else { return }
             withAnimation(.spring(duration: 0.6, bounce: 0.15)) { shownPeriod = snapshot.period }
