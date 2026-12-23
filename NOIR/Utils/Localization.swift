@@ -81,6 +81,8 @@ enum L10n {
             "search_view.no_results_title \(query)"
         }
         static let noResultsDescription: LocalizedStringResource = "search_view.no_results_description"
+        static let today: LocalizedStringResource = "search_view.today"
+        static let yesterday: LocalizedStringResource = "search_view.yesterday"
         static let errorTitle: LocalizedStringResource = "search_view.error_title"
     }
 

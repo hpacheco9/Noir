@@ -72,11 +72,11 @@ struct SearchView: View {
                 UnavailableView(
                     viewModel.query.isEmpty
                         ? String(localized: L10n.SearchView.emptyTitle)
-                    : "No expenses found: " + viewModel.query,
+                        : String(localized: L10n.SearchView.noResultsTitle(viewModel.query)),
                     systemImage: AssetName.System.search,
                     description: viewModel.query.isEmpty
                         ? String(localized: L10n.SearchView.emptyDescription)
-                        : "Try a different expense name."
+                        : String(localized: L10n.SearchView.noResultsDescription)
                 )
                 .frame(maxWidth: .infinity)
                 .listRowSeparator(.hidden)
@@ -85,7 +85,7 @@ struct SearchView: View {
             }
         } else {
             ForEach(viewModel.sections) { section in
-                Section(sectionTitle(for: section.date)) {
+                Section(Self.sectionTitle(for: section.date)) {
                     ForEach(section.expenses) { expense in
                         row(for: expense)
                     }
@@ -125,10 +125,13 @@ struct SearchView: View {
         viewModel.sections.flatMap { $0.expenses.map(\.id) }
     }
 
-    private func sectionTitle(for date: Date) -> String {
-        if Calendar.current.isDateInToday(date) { return "Today" }
-        if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
-        return date.formatted(.dateTime.month(.wide).day())
+    // Search covers every year, so a day outside the current one shows its year too.
+    static func sectionTitle(for date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return String(localized: L10n.SearchView.today) }
+        if calendar.isDateInYesterday(date) { return String(localized: L10n.SearchView.yesterday) }
+        let style = Date.FormatStyle.dateTime.day().month(.wide)
+        return date.formatted(calendar.isDate(date, equalTo: .now, toGranularity: .year) ? style : style.year())
     }
 }
 

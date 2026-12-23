@@ -10,6 +10,7 @@ struct DashboardView: View {
     @State private var viewModel: DashboardViewModel
     @AppStorage(CurrencyPreference.storageKey) private var currencyCode = CurrencyPreference.defaultCode
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     /// The category whose row the user tapped; stays until tapped again or the new period's data lands.
     @State private var pinnedCategoryKey: String?
@@ -46,6 +47,13 @@ struct DashboardView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .categoriesDidChange)) { _ in
             viewModel.markDirty()
+        }
+        // "Today" and "This month" move with the day: at midnight, or while the app was in the background.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            viewModel.markDirty()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { viewModel.markDirty() }
         }
         .onChange(of: viewModel.loadedPeriod) { old, new in
             pinnedCategoryKey = nil
