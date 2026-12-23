@@ -471,7 +471,8 @@ actor ExpenseRepository: ModelActor {
                     note: description,
                     frequency: frequency,
                     startDate: anchor,
-                    nextDueDate: frequency.firstOccurrence(after: max(date, now), anchor: anchor, calendar: calendar)
+                    // Compared at noon like the anchor: by the clock, a morning save would make the same day due again.
+                    nextDueDate: frequency.firstOccurrence(after: max(anchor, Self.noon(now, calendar)), anchor: anchor, calendar: calendar)
                 )
             }
             if let template { modelContext.insert(template) }
