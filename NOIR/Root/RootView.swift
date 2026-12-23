@@ -9,8 +9,9 @@ import SwiftUI
 import SwiftData
 
 struct RootView: View {
-    @State private var dashboardViewModel: DashboardViewModel
-    @State private var searchViewModel: SearchViewModel
+    // Defaults, not State(initialValue:) in init: this init runs again on every scene phase change.
+    @State private var dashboardViewModel = DashboardViewModel(model: NOIRApp.sharedModelContainer)
+    @State private var searchViewModel = SearchViewModel(model: NOIRApp.sharedModelContainer)
     @StateObject private var homeCoordinator = Coordinator()
     @StateObject private var dashboardCoordinator = Coordinator()
     @StateObject private var searchCoordinator = Coordinator()
@@ -19,12 +20,10 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     let mainViewModel: MainViewModel
     private let addExpenseRequest = AddExpenseRequest.shared
-    private let recurringReminders = ExpenseRepositoryProvider(container: NOIRApp.sharedModelContainer)
+    private static let recurringReminders = ExpenseRepositoryProvider(container: NOIRApp.sharedModelContainer)
 
     init(mainViewModel: MainViewModel) {
         self.mainViewModel = mainViewModel
-        _dashboardViewModel = State(initialValue: DashboardViewModel(model: NOIRApp.sharedModelContainer))
-        _searchViewModel = State(initialValue: SearchViewModel(model: NOIRApp.sharedModelContainer))
     }
 
     private var searchRole: TabRole {
@@ -85,13 +84,13 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
                 Task { await WidgetSnapshotPublisher.publish() }
-                Task { await recurringReminders.resyncReminders() }
+                Task { await Self.recurringReminders.resyncReminders() }
             }
         }
         .onChange(of: currencyCode) {
             OnboardingStorage.clampBudget(forCurrency: currencyCode)
             Task { await WidgetSnapshotPublisher.publish() }
-            Task { await recurringReminders.resyncReminders() }
+            Task { await Self.recurringReminders.resyncReminders() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .expensesDidChange)) { _ in
             Task { await WidgetSnapshotPublisher.publish() }

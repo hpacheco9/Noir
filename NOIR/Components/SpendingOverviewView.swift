@@ -11,16 +11,18 @@ import Charts
 struct SpendingOverviewView: View {
     let snapshot: OverviewSnapshot
     let currencyCode: String
+    let selectedPeriod: SpendingPeriod
 
-    @Binding var selectedPeriod: SpendingPeriod
-
-    @State private var viewModel = SpendingOverviewViewModel()
     @State private var selectedLabel: String?
-    @State private var barsVisible = false
-    @State private var chartID = UUID()
+    /// The period whose bars have grown in.
+    @State private var shownPeriod: SpendingPeriod?
+
+    /// The snapshot is still the previous period's.
+    private var isLoading: Bool { snapshot.period != selectedPeriod }
+    private var barsVisible: Bool { !isLoading && shownPeriod == snapshot.period }
 
     private var maxAmount: Double {
-        let value = viewModel.dataPoints
+        let value = snapshot.points
             .map { NSDecimalNumber(decimal: abs($0.amount)).doubleValue }
             .max() ?? 0
         return Swift.max(value, 1)
@@ -33,22 +35,22 @@ struct SpendingOverviewView: View {
                     .font(.headline)
                     .foregroundStyle(.secondary)
 
-                Text(verbatim: CurrencyPreference.string(for: abs(viewModel.totalSpent), code: currencyCode))
+                Text(verbatim: CurrencyPreference.string(for: abs(snapshot.total), code: currencyCode))
                     .font(.system(size: 40, weight: .semibold, design: .rounded))
-                    .contentTransition(.numericText(value: NSDecimalNumber(decimal: abs(viewModel.totalSpent)).doubleValue))
-                    .opacity(viewModel.isComputing ? 0.4 : 1)
-                    .animation(.easeInOut(duration: 0.15), value: viewModel.isComputing)
+                    .contentTransition(.numericText(value: NSDecimalNumber(decimal: abs(snapshot.total)).doubleValue))
+                    .opacity(isLoading ? 0.4 : 1)
+                    .animation(.easeInOut(duration: 0.15), value: isLoading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Chart(viewModel.dataPoints) { point in
+            Chart(snapshot.points) { point in
                 let amount = NSDecimalNumber(decimal: abs(point.amount)).doubleValue
 
                 BarMark(
                     x: .value(String(localized: L10n.SpendingOverview.chartPeriod), point.label),
                     y: .value(String(localized: L10n.SpendingOverview.chartAmount), barsVisible ? amount : 0),
                     // 30pt bars overlap past ~7 (Year's 12 months, busy days, many years): share the width instead.
-                    width: viewModel.dataPoints.count > 7 ? .ratio(0.6) : .fixed(30)
+                    width: snapshot.points.count > 7 ? .ratio(0.6) : .fixed(30)
                 )
                 .cornerRadius(6)
                 .opacity(barsVisible ? 1 : 0)
@@ -64,7 +66,7 @@ struct SpendingOverviewView: View {
                     }
                 }
             }
-            .id(chartID)
+            .id(snapshot.period)
             .foregroundStyle(.primary)
             .chartYScale(domain: 0...maxAmount)
             .animation(barsVisible ? .spring(duration: 0.6, bounce: 0.15) : nil, value: barsVisible)
@@ -76,7 +78,7 @@ struct SpendingOverviewView: View {
                     AxisValueLabel {
                         // Initials only on the axis: as x values they repeat (J, J) and would merge bars.
                         if let label = value.as(String.self) {
-                            Text(verbatim: viewModel.appliedPeriod == .year ? String(label.prefix(1)).uppercased() : label)
+                            Text(verbatim: snapshot.period == .year ? String(label.prefix(1)).uppercased() : label)
                         }
                     }
                 }
@@ -98,40 +100,16 @@ struct SpendingOverviewView: View {
         .frame(maxWidth: .infinity)
         .padding()
         .clipShape(RoundedRectangle(cornerRadius: 20))
-        .task(id: selectedPeriod) {
+        .task(id: snapshot.period) {
             selectedLabel = nil
-
-            var instant = Transaction(animation: nil)
-            instant.disablesAnimations = true
-
-            withTransaction(instant) {
-                barsVisible = false
-            }
-
-            viewModel.markLoading(for: selectedPeriod)
-            
-            if snapshot.period == selectedPeriod { viewModel.apply(snapshot) }
-            await viewModel.waitUntilApplied(for: selectedPeriod)
-            
-            guard !Task.isCancelled else { return }
-
-            withTransaction(instant) {
-                chartID = UUID()
-            }
-
+            shownPeriod = nil
             try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled else { return }
-
-            withAnimation(.spring(duration: 0.6, bounce: 0.15)) {
-                barsVisible = true
-            }
-        }
-        .onChange(of: snapshot.id) {
-            viewModel.apply(snapshot)
+            withAnimation(.spring(duration: 0.6, bounce: 0.15)) { shownPeriod = snapshot.period }
         }
     }
 }
 
 #Preview {
-    //SpendingOverviewView(snapshot: ..., currencyCode: "", selectedPeriod: .constant(.week))
+    //SpendingOverviewView(snapshot: ..., currencyCode: "", selectedPeriod: .week)
 }

@@ -14,7 +14,7 @@ final class MainViewModel {
     var state: State = .loading
     let repository: ExpenseRepositoryProvider
 
-    enum State {
+    enum State: Equatable {
         case loading
         case empty
         case loaded(OverviewSnapshot)
@@ -24,8 +24,10 @@ final class MainViewModel {
     typealias Loader = @Sendable (SpendingPeriod, Date) async throws -> OverviewSnapshot
 
     static let latestLimit = 5
+    static let periodStorageKey = "home.period"
 
-    private(set) var period: SpendingPeriod = .week
+    /// The chosen period, kept between launches. While its data loads, `state` still holds the previous period's.
+    private(set) var period: SpendingPeriod
     private(set) var dueRecurring: [RecurringExpenseDTO] = []
     private(set) var processingDue: Set<UUID> = []
     private var requestID = 0
@@ -34,12 +36,14 @@ final class MainViewModel {
     private let loader: Loader
     private let sideRepository: ExpenseRepositoryProvider
     private let reviewPrompt: ReviewPromptStore
+    private let defaults: UserDefaults
 
     init(
         model: ModelContainer,
         loader: Loader? = nil,
         reviewPrompt: ReviewPromptStore = ReviewPromptStore(),
-        notifications: NotificationService = .shared
+        notifications: NotificationService = .shared,
+        defaults: UserDefaults = .standard
     ) {
         let repository = ExpenseRepositoryProvider(container: model, notifications: notifications)
         let sideRepository = ExpenseRepositoryProvider(container: model, notifications: notifications)
@@ -47,6 +51,8 @@ final class MainViewModel {
         self.repository = repository
         self.sideRepository = sideRepository
         self.reviewPrompt = reviewPrompt
+        self.defaults = defaults
+        period = defaults.string(forKey: Self.periodStorageKey).flatMap(SpendingPeriod.init) ?? .day
         self.loader = loader ?? { period, now in
             async let chartLoad = repository.perform { try await $0.overviewChart(period: period, now: now) }
             async let sideLoad = sideRepository.perform {
@@ -70,13 +76,14 @@ final class MainViewModel {
     /// Quick successive calls cancel the stale load; only the newest request is applied.
     func selectPeriod(_ newPeriod: SpendingPeriod) {
         guard newPeriod != period else { return }
-        period = newPeriod
+        setPeriod(newPeriod)
         loadTask?.cancel()
         loadTask = Task { await load() }
     }
 
-    func adoptPeriod(_ newPeriod: SpendingPeriod) {
+    private func setPeriod(_ newPeriod: SpendingPeriod) {
         period = newPeriod
+        defaults.set(newPeriod.rawValue, forKey: Self.periodStorageKey)
     }
 
     @MainActor
@@ -110,7 +117,8 @@ final class MainViewModel {
             case .loading:
                 state = .failed
             case .loaded(let last) where last.period != period:
-                state = .loaded(last.retagged(for: period))
+                // Back to the period on screen: its total must never show under another period's title.
+                setPeriod(last.period)
             default:
                 break
             }

@@ -35,9 +35,9 @@ extension CategoryBreakdownRepositoryTests {
             let suite = "NOIRTests.loader.\(UUID().uuidString)"
             defer { UserDefaults().removePersistentDomain(forName: suite) }
             try await OverviewMemoStore.$suiteName.withValue(suite) {
-                let viewModel = MainViewModel(model: container)
+                let viewModel = MainViewModel(model: container, defaults: UserDefaults(suiteName: suite)!)
 
-                viewModel.adoptPeriod(.month)
+                viewModel.selectPeriod(.month)
                 await viewModel.fetchData()
                 let monthSnapshot = try #require(loaded(viewModel))
                 #expect(monthSnapshot.period == .month)
@@ -46,7 +46,7 @@ extension CategoryBreakdownRepositoryTests {
                 #expect(monthSnapshot.latest.count == 2)
                 #expect(monthSnapshot.hasAnyExpenses)
 
-                viewModel.adoptPeriod(.allTime)
+                viewModel.selectPeriod(.allTime)
                 await viewModel.fetchData()
                 let allTimeSnapshot = try #require(loaded(viewModel))
                 #expect(allTimeSnapshot.period == .allTime)

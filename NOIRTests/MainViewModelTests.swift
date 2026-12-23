@@ -10,16 +10,24 @@ import os
 @testable import NOIR
 
 // Drives the view model with injected loaders, so timing and failures are under the test's control and nothing
-// touches the store or `UserDefaults`.
-struct MainViewModelTests {
+// touches the store. The chosen period goes to a throwaway `UserDefaults` suite.
+final class MainViewModelTests {
     private struct LoadFailure: Error {}
 
-    private func makeViewModel(_ loader: @escaping MainViewModel.Loader) throws -> MainViewModel {
+    private let suite = "NOIRTests.main.\(UUID().uuidString)"
+    private var defaults: UserDefaults { UserDefaults(suiteName: suite)! }
+
+    deinit { UserDefaults().removePersistentDomain(forName: suite) }
+
+    private func makeViewModel(
+        period: SpendingPeriod? = nil, _ loader: @escaping MainViewModel.Loader
+    ) throws -> MainViewModel {
+        if let period { defaults.set(period.rawValue, forKey: MainViewModel.periodStorageKey) }
         let container = try ModelContainer(
             for: Expense.self, CustomCategory.self, BuiltInCategoryOverride.self, RecurringExpense.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
-        return MainViewModel(model: container, loader: loader)
+        return MainViewModel(model: container, loader: loader, defaults: defaults)
     }
 
     private static func snapshot(_ period: SpendingPeriod, total: Decimal, hasAnyExpenses: Bool = true) -> OverviewSnapshot {
@@ -108,7 +116,7 @@ struct MainViewModelTests {
         shouldFail.withLock { $0 = true }
         await viewModel.fetchData()
 
-        #expect(loaded(viewModel)?.id == before.id)
+        #expect(loaded(viewModel) == before)
         #expect(!isFailed(viewModel))
     }
 
@@ -127,26 +135,43 @@ struct MainViewModelTests {
         #expect(isEmpty(viewModel))
     }
 
-    @Test func aFailedPeriodSwitchKeepsTheDataUnderTheNewPeriod() async throws {
-        let viewModel = try makeViewModel { period, _ in
+    // The total on screen must never sit under another period's title.
+    @Test func aFailedPeriodSwitchGoesBackToThePeriodOnScreen() async throws {
+        let viewModel = try makeViewModel(period: .week) { period, _ in
             if period == .month { throw LoadFailure() }
             return Self.snapshot(period, total: 8)
         }
-        viewModel.adoptPeriod(.week)
         await viewModel.fetchData()
 
-        viewModel.adoptPeriod(.month)
-        await viewModel.fetchData()
+        viewModel.selectPeriod(.month)
+        #expect(viewModel.period == .month)
+        await waitUntil { viewModel.period == .week }
 
-        #expect(loaded(viewModel)?.period == .month)
+        #expect(loaded(viewModel)?.period == .week)
         #expect(loaded(viewModel)?.total == 8)
+        #expect(defaults.string(forKey: MainViewModel.periodStorageKey) == "week")
+    }
+
+    // MARK: Chosen period
+
+    @Test func theChosenPeriodIsKeptAndJunkFallsBackToToday() throws {
+        let loader: MainViewModel.Loader = { period, _ in Self.snapshot(period, total: 1) }
+        let first = try makeViewModel(loader)
+        #expect(first.period == .day)
+
+        first.selectPeriod(.allTime)
+        #expect(defaults.string(forKey: MainViewModel.periodStorageKey) == "allTime")
+        #expect(try makeViewModel(loader).period == .allTime)
+
+        defaults.set("decade", forKey: MainViewModel.periodStorageKey)
+        #expect(try makeViewModel(loader).period == .day)
     }
 
     // MARK: Stale requests
 
     @Test func aStaleFailureDoesNotOverwriteANewerSuccess() async throws {
         let calls = OSAllocatedUnfairLock(initialState: 0)
-        let viewModel = try makeViewModel { period, _ in
+        let viewModel = try makeViewModel(period: .week) { period, _ in
             calls.withLock { $0 += 1 }
             if period == .week {
                 await Self.uncancellableSleep(100)
@@ -154,12 +179,10 @@ struct MainViewModelTests {
             }
             return Self.snapshot(period, total: 2)
         }
-        viewModel.adoptPeriod(.week)
         let stale = Task { await viewModel.fetchData() }    // week: slow failure
         await waitUntil { calls.withLock { $0 } == 1 }
-        viewModel.adoptPeriod(.month)
-        await viewModel.fetchData()                         // month: fast success
-        #expect(loaded(viewModel)?.period == .month)
+        viewModel.selectPeriod(.month)                      // month: fast success
+        await waitUntil { loaded(viewModel)?.period == .month }
 
         await stale.value                                   // the stale failure has landed
         #expect(loaded(viewModel)?.period == .month)
@@ -168,7 +191,7 @@ struct MainViewModelTests {
 
     @Test func aStaleFailureDoesNotFailAPendingLoad() async throws {
         let calls = OSAllocatedUnfairLock(initialState: 0)
-        let viewModel = try makeViewModel { period, _ in
+        let viewModel = try makeViewModel(period: .week) { period, _ in
             calls.withLock { $0 += 1 }
             if period == .week {
                 await Self.uncancellableSleep(50)
@@ -177,17 +200,15 @@ struct MainViewModelTests {
             await Self.uncancellableSleep(400)
             return Self.snapshot(period, total: 3)
         }
-        viewModel.adoptPeriod(.week)
         let stale = Task { await viewModel.fetchData() }    // week: failure after 50 ms
         await waitUntil { calls.withLock { $0 } == 1 }
-        viewModel.adoptPeriod(.month)
-        let newer = Task { await viewModel.fetchData() }    // month: success after 400 ms
+        viewModel.selectPeriod(.month)                      // month: success after 400 ms
         await waitUntil { calls.withLock { $0 } == 2 }
 
         await stale.value
         #expect(isLoading(viewModel))                       // still waiting for the newer request
 
-        await newer.value
+        await waitUntil { loaded(viewModel) != nil }
         #expect(loaded(viewModel)?.total == 3)
     }
 }

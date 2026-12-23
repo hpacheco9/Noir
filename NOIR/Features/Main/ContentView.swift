@@ -9,7 +9,6 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var router: Coordinator
-    @AppStorage("home.period") private var selectedPeriod: SpendingPeriod = .day
     @AppStorage(CurrencyPreference.storageKey) private var currencyCode = CurrencyPreference.defaultCode
     @Environment(MainViewModel.self) private var viewModel
 
@@ -25,8 +24,8 @@ struct ContentView: View {
         List {
             expenseListContent
         }
-        .task {
-            viewModel.adoptPeriod(selectedPeriod)
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
             await viewModel.fetchData()
         }
         .listStyle(.insetGrouped)
@@ -44,7 +43,6 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                Task { await viewModel.fetchData() }
                 scheduleReviewRequestIfEligible(after: .seconds(3))
             } else {
                 cancelReviewRequest()
@@ -135,7 +133,7 @@ struct ContentView: View {
             SpendingOverviewView(
                 snapshot: snapshot,
                 currencyCode: currencyCode,
-                selectedPeriod: $selectedPeriod
+                selectedPeriod: viewModel.period
             )
         }
         .listRowSeparator(.hidden)
@@ -256,13 +254,8 @@ struct ContentView: View {
     // MARK: - Toolbar
     private var periodFilterMenu: some View {
         PeriodMenu(selection: Binding(
-            get: { selectedPeriod },
-            set: { period in
-                withAnimation {
-                    selectedPeriod = period
-                    viewModel.selectPeriod(period)
-                }
-            }
+            get: { viewModel.period },
+            set: { period in withAnimation { viewModel.selectPeriod(period) } }
         ))
     }
 
