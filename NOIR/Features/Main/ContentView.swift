@@ -171,14 +171,13 @@ struct ContentView: View {
     private var dueSection: some View {
         if !viewModel.dueRecurring.isEmpty {
             Section {
-                ForEach(viewModel.dueRecurring) { recurring in
-                    DueRecurringRow(
-                        recurring: recurring,
-                        isBusy: viewModel.processingDue.contains(recurring.id),
-                        onAdd: { advanceDue(.success) { try await viewModel.addDue(recurring.id) } },
-                        onSkip: { advanceDue(.tap) { try await viewModel.skipDue(recurring.id) } }
-                    )
-                }
+                DueRecurringCarousel(
+                    items: viewModel.dueRecurring,
+                    busyIDs: viewModel.processingDue,
+                    onAdd: { id in advanceDue(.success) { try await viewModel.addDue(id) } },
+                    onSkip: { id in advanceDue(.tap) { try await viewModel.skipDue(id) } }
+                )
+                .listRowInsets(EdgeInsets())
             } header: {
                 Text(L10n.Recurring.dueHeader)
             }
