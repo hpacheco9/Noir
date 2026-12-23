@@ -10,22 +10,13 @@ struct BudgetSummaryView: View {
     let currencyCode: String
 
     @AppStorage(OnboardingStorage.monthlyBudgetKey) private var budget = 0.0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let progress = BudgetProgress(total: monthTotal, budget: budget) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(message(for: progress))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(progress.isOver ? Color.overBudget : Color.secondary)
-
-                ProgressView(value: progress.fraction)
-                    .tint(progress.isOver ? Color.overBudget : Color.primary)
-                    .animation(reduceMotion ? nil : .smooth, value: progress.fraction)
-                    .accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            Text(message(for: progress))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(progress.isOver ? Color.overBudget : Color.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
