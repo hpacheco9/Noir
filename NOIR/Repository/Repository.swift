@@ -22,16 +22,13 @@ actor ExpenseRepository: ModelActor {
 
     // MARK: - Overview
 
-    /// What the chart needs for one period: points and total from the period's memo.
-    /// DELTA when a memo for the same window exists (only rows created since its watermark are read),
-    /// FULL otherwise (the whole window is read once and the memo rebuilt).
+    /// What the chart needs for one period: points and total. Reads only the date and amount of the period's rows.
     func overviewChart(
         period: SpendingPeriod,
         now: Date = .now,
         calendar: Calendar = .current
     ) throws -> ChartResult {
-        // All Time spans the oldest to the newest expense's year: a row added or moved past either end changes the
-        // window, so FULL.
+        // All Time spans the oldest to the newest expense's year.
         var earliest: Date?
         var latest: Date?
         if period == .allTime {
@@ -48,77 +45,14 @@ actor ExpenseRepository: ModelActor {
             return ChartResult(points: [], total: 0)
         }
 
-        let generation = OverviewMemoStore.generation
-        var memo: OverviewMemo?
-
-        // DELTA: a memo for this window, a sane watermark, and a store that still agrees on the row count.
-        if let stored = OverviewMemoStore.load(period),
-           stored.windowStart == layout.window.start,
-           stored.windowEnd == layout.window.end,
-           stored.buckets.count == layout.starts.count,
-           stored.watermark <= now {   // watermark in the future: the clock went back, createdAt order can't be trusted
-            var updated = stored
-            let watermark = stored.watermark
-            // No date clause: the invariant is "createdAt <= watermark AND in window", so every row after the
-            // watermark is consumed here and `accumulate` keeps only the in-window ones.
-            let descriptor = FetchDescriptor<Expense>(predicate: #Predicate<Expense> { $0.createdAt > watermark })
-
-            let fresh = try modelContext.fetch(descriptor).map(SpendingEntry.init)
-
-            if !fresh.isEmpty {
-                let added = SpendingBuckets.accumulate(fresh, into: &updated.buckets, layout: layout)
-                updated.total += added.sum
-                updated.count += added.count
-                updated.watermark = fresh.map(\.createdAt).max() ?? updated.watermark
-                updated.computedAt = now
-            }
-
-            // Catches rows the watermark skipped (late commits, clock changes): compare with the store.
-            let window = layout.window
-            let storeCount = try modelContext.fetchCount(FetchDescriptor<Expense>(predicate: Self.datePredicate(window)))
-            // A mismatch leaves `memo` nil, so the FULL path below repairs it.
-            if storeCount == updated.count {
-                if !fresh.isEmpty {
-                    OverviewMemoStore.save(updated, for: period, ifGeneration: generation)
-                }
-                memo = updated
-            }
+        var descriptor = FetchDescriptor<Expense>(predicate: Self.datePredicate(layout.window))
+        descriptor.propertiesToFetch = [\.date, \.amount]
+        var sums = [Decimal](repeating: 0, count: layout.starts.count)
+        try modelContext.enumerate(descriptor, batchSize: 1000) { expense in
+            guard let index = layout.index(for: expense.date) else { return }
+            sums[index] += Decimal(expense.amount)
         }
-
-        // FULL: read the whole window once and rebuild the memo.
-        if memo == nil {
-            let window = layout.window
-            let descriptor = FetchDescriptor<Expense>(
-                predicate: Self.datePredicate(window),
-                sortBy: [SortDescriptor(\.date, order: .reverse)]
-            )
-
-            let entries = try modelContext.fetch(descriptor).map(SpendingEntry.init)
-
-            // Newest createdAt in the whole store, read AFTER the window: a row committed in between is covered by
-            // the watermark but missing from the buckets, which the DELTA row-count check repairs.
-            // (It also keeps rows outside the window from being refetched by every delta.)
-            var newestDescriptor = FetchDescriptor<Expense>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
-            newestDescriptor.fetchLimit = 1
-            let newest = try modelContext.fetch(newestDescriptor).first?.createdAt ?? .distantPast
-
-            var sums = [Decimal](repeating: 0, count: layout.starts.count)
-            let counted = SpendingBuckets.accumulate(entries, into: &sums, layout: layout)
-            let rebuilt = OverviewMemo(
-                windowStart: window.start,
-                windowEnd: window.end,
-                watermark: max(newest, entries.map(\.createdAt).max() ?? .distantPast),
-                total: counted.sum,
-                buckets: sums,
-                count: counted.count,
-                computedAt: now
-            )
-            OverviewMemoStore.save(rebuilt, for: period, ifGeneration: generation)
-            memo = rebuilt
-        }
-
-        guard let memo else { return ChartResult(points: [], total: 0) }
-        return ChartResult(points: layout.points(from: memo.buckets), total: memo.total)
+        return ChartResult(points: layout.points(from: sums), total: sums.reduce(0, +))
     }
 
     /// The rest of the Home screen: newest rows (no date filter), the empty-state check and this month's total (the budget).
@@ -166,7 +100,6 @@ actor ExpenseRepository: ModelActor {
     }
 
     /// Spending per category for `period` (unbounded for `.allTime`).
-    /// Reads rows only; the overview memo is not involved.
     func categoryBreakdown(period: SpendingPeriod, now: Date = .now, calendar: Calendar = .current) throws -> CategoryBreakdown {
         let predicate = period.dateInterval(calendar: calendar, now: now).map(Self.datePredicate)
         var descriptor = FetchDescriptor<Expense>(predicate: predicate)
@@ -294,7 +227,6 @@ actor ExpenseRepository: ModelActor {
             }
         }
 
-        OverviewMemoStore.beginWrite()
         do {
             for category in created { modelContext.insert(category) }
             let now = Date.now
@@ -314,16 +246,13 @@ actor ExpenseRepository: ModelActor {
             try commit()
         } catch {
             modelContext.rollback()
-            OverviewMemoStore.cancelWrite()
             throw error
         }
-        OverviewMemoStore.finishWrite()
         Set(importing.map(\.card)).forEach(SavedCards.remember)
         return ImportResult(imported: importing.count, duplicates: skipped.count, categoriesCreated: created.count)
     }
 
     // MARK: - Categories
-    // Overview memos only hold date/amount/createdAt, so category writes never touch them.
 
     /// Built-in categories first, then custom ones by creation date.
     func fetchCategories() throws -> [CategoryInfo] {
@@ -473,7 +402,7 @@ actor ExpenseRepository: ModelActor {
         return affected.count
     }
 
-    // "Other" was removed: its rows become Food and its override goes. Overview memos hold totals only, so they stay valid.
+    // "Other" was removed: its rows become Food and its override goes.
     @discardableResult
     func retireOtherCategory() throws -> Int {
         let key = "other"
@@ -513,29 +442,15 @@ actor ExpenseRepository: ModelActor {
         let categoryKey = try resolvedCategoryKey(categoryKey)
         let existing = try id.map(existingExpense)
         let categories = try (id == nil && repeating != nil) ? categoryIndex() : [:]
-        // Two-phase with the overview memos: nothing may save a memo while this write is in flight.
-        OverviewMemoStore.beginWrite()
 
         if let expense = existing {
-            // Edit: remember what the memos currently count for this row, then move it.
-            let before = SpendingEntry(expense)
             expense.amount = amount
             expense.name = name
             expense.date = date
             expense.categoryRawValue = categoryKey
             expense.expenseDescription = description
             expense.card = card
-            do {
-                try commit()
-            } catch {
-                OverviewMemoStore.cancelWrite()
-                throw error
-            }
-
-            OverviewMemoStore.finishWrite(
-                old: before,
-                new: SpendingEntry(date: date, amount: amount, createdAt: before.createdAt)
-            )
+            try commit()
             SavedCards.remember(card)
             return nil
         } else {
@@ -564,13 +479,7 @@ actor ExpenseRepository: ModelActor {
                 )
             }
             if let template { modelContext.insert(template) }
-            do {
-                try commit()
-            } catch {
-                OverviewMemoStore.cancelWrite()
-                throw error
-            }
-            OverviewMemoStore.finishWrite()
+            try commit()
             SavedCards.remember(card)
             return template.map { RecurringExpenseDTO($0, categories: categories) }
         }
@@ -644,7 +553,6 @@ actor ExpenseRepository: ModelActor {
         guard Expense.isValidAmount(recurring.amount) else { throw RepositoryError.invalidAmount }
         let categoryKey = try resolvedCategoryKey(recurring.categoryRawValue)
         let categories = try categoryIndex()
-        OverviewMemoStore.beginWrite()
 
         let expense = Expense(
             amount: recurring.amount,
@@ -661,13 +569,7 @@ actor ExpenseRepository: ModelActor {
         recurring.nextDueDate = recurring.frequency.firstOccurrence(
             after: recurring.nextDueDate, anchor: recurring.startDate, calendar: calendar
         )
-        do {
-            try commit()
-        } catch {
-            OverviewMemoStore.cancelWrite()
-            throw error
-        }
-        OverviewMemoStore.finishWrite()
+        try commit()
         SavedCards.remember(recurring.card)
         return RecurringExpenseDTO(recurring, categories: categories)
     }
@@ -692,17 +594,8 @@ actor ExpenseRepository: ModelActor {
     }
 
     func delete(id: PersistentIdentifier) throws {
-        let expense = try existingExpense(id)
-        OverviewMemoStore.beginWrite()
-        let before = SpendingEntry(expense)
-        modelContext.delete(expense)
-        do {
-            try commit()
-        } catch {
-            OverviewMemoStore.cancelWrite()
-            throw error
-        }
-        OverviewMemoStore.finishWrite(old: before)
+        modelContext.delete(try existingExpense(id))
+        try commit()
     }
 
     // Not model(for:): for a row deleted elsewhere it returns a fault that traps when read.

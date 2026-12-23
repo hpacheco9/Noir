@@ -7,8 +7,7 @@ import Testing
 import Foundation
 @testable import NOIR
 
-/// Add Expense. The insert is injected (the repository's save adjusts Home's overview memos in
-/// `UserDefaults.standard`), and the review prompt counts into a throwaway suite.
+/// Add Expense. The insert is injected and the review prompt counts into a throwaway suite.
 @MainActor
 final class ExpenseViewModelSaveTests {
     private final class Recorder {

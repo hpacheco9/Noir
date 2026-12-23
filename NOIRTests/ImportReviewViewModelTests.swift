@@ -10,8 +10,7 @@ import os
 @testable import NOIR
 
 extension CategoryBreakdownRepositoryTests {
-    // The review sheet's logic over an in-memory store. Nested in the serialized `CategoryBreakdownRepositoryTests`:
-    // an import moves the global memo generation that suite checks.
+    // The review sheet's logic over an in-memory store.
     @Suite
     struct ImportReviewViewModelTests {
         private let utc = TimeZone(secondsFromGMT: 0)!

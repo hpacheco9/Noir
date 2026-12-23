@@ -8,10 +8,8 @@ import Foundation
 import SwiftData
 @testable import NOIR
 
-/// In-memory store, rows inserted straight into a `ModelContext`: `repository.save` would write the overview memo
-/// to `UserDefaults.standard`.
-/// Serialized with the nested `OverviewYearAllTimeTests`: their writes move the global memo generation this suite checks.
-@Suite(.serialized)
+/// In-memory store, rows inserted straight into a `ModelContext`.
+/// Also groups the other suites that run against the repository.
 struct CategoryBreakdownRepositoryTests {
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -114,21 +112,6 @@ struct CategoryBreakdownRepositoryTests {
         #expect(result.categories.map(\.info.key) == ["food"])
         #expect(result.total == 110)
         #expect(result.categories.first?.count == 2)
-    }
-
-    // MARK: Overview memo
-
-    @Test func overviewMemoIsLeftAlone() async throws {
-        let container = try makeContainer()
-        let context = ModelContext(container)
-        context.insert(Expense(amount: 10, name: "a", date: date(2026, 10, 3), category: .food))
-        try context.save()
-
-        let memosBefore = SpendingPeriod.allCases.map { OverviewMemoStore.load($0) }
-        let generationBefore = OverviewMemoStore.generation
-        for period in SpendingPeriod.allCases { _ = try await breakdown(container, period: period) }
-        #expect(SpendingPeriod.allCases.map { OverviewMemoStore.load($0) } == memosBefore)
-        #expect(OverviewMemoStore.generation == generationBefore)
     }
 
     // MARK: Freshness

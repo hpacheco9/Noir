@@ -10,8 +10,7 @@ import SwiftData
 
 extension CategoryBreakdownRepositoryTests {
     // `overviewSide`: this month's total (the budget), the latest rows and the empty-state check.
-    // In-memory store, rows inserted straight into a `ModelContext`. Nested in the serialized
-    // `CategoryBreakdownRepositoryTests` for the memo-generation check.
+    // In-memory store, rows inserted straight into a `ModelContext`.
     @Suite
     struct OverviewSideRepositoryTests {
         private var calendar: Calendar {
@@ -105,17 +104,6 @@ extension CategoryBreakdownRepositoryTests {
             let second = try await repository.overviewSide(now: now, calendar: calendar)
             #expect(second.monthTotal == 25)
             #expect(second.latest.first?.amount == 25)
-        }
-
-        @Test func overviewMemosAreLeftAlone() async throws {
-            let container = try makeContainer()
-            try insert([(10, date(2026, 10, 3)), (20, date(2026, 9, 3))], into: container)
-
-            let memosBefore = SpendingPeriod.allCases.map { OverviewMemoStore.load($0) }
-            let generationBefore = OverviewMemoStore.generation
-            _ = try await side(container)
-            #expect(SpendingPeriod.allCases.map { OverviewMemoStore.load($0) } == memosBefore)
-            #expect(OverviewMemoStore.generation == generationBefore)
         }
     }
 }

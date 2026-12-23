@@ -24,17 +24,6 @@ struct SpendingPeriodTests {
         #expect(Drifted.day.rawValue != "\(Drifted.day)")
     }
 
-    @Test func memoKeysAreUnchanged() {
-        let keys = SpendingPeriod.allCases.map { OverviewMemoStore.key($0) }
-        #expect(keys == [
-            "overview.memo.v2.day",
-            "overview.memo.v2.week",
-            "overview.memo.v2.month",
-            "overview.memo.v2.year",
-            "overview.memo.v2.allTime",
-        ])
-    }
-
     @Test func unknownRawValueIsNotAPeriod() {
         #expect(SpendingPeriod(rawValue: "decade") == nil)
         #expect(SpendingPeriod(rawValue: "") == nil)

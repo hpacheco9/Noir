@@ -10,8 +10,8 @@ import UserNotifications
 @testable import NOIR
 
 extension CategoryBreakdownRepositoryTests {
-    // The Due list on Home against an in-memory store. Nested in the serialized suite because Add moves the memo
-    // generation it checks; memos and cards live in a throwaway suite, review counts and reminders in fakes.
+    // The Due list on Home against an in-memory store. Cards live in a throwaway suite, review counts and reminders
+    // in fakes.
     @Suite
     struct MainViewModelDueTests {
         private final class Heard {
@@ -42,10 +42,8 @@ extension CategoryBreakdownRepositoryTests {
                 model: container, loader: emptyLoader, reviewPrompt: review,
                 notifications: NotificationService(center: center, defaults: UserDefaults(suiteName: suite)!)
             )
-            try await OverviewMemoStore.$suiteName.withValue(suite) {
-                try await SavedCards.$suiteName.withValue(suite) {
-                    try await body(Fixture(container: container, viewModel: viewModel, review: review, center: center))
-                }
+            try await SavedCards.$suiteName.withValue(suite) {
+                try await body(Fixture(container: container, viewModel: viewModel, review: review, center: center))
             }
         }
 

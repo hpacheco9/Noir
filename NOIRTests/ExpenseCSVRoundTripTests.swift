@@ -9,8 +9,7 @@ import SwiftData
 @testable import NOIR
 
 extension CategoryBreakdownRepositoryTests {
-    // Export from one store, import into an empty one. Nested in the serialized `CategoryBreakdownRepositoryTests`:
-    // an import moves the global memo generation that suite checks.
+    // Export from one store, import into an empty one.
     @Suite
     struct ExpenseCSVRoundTripTests {
         private let utc = TimeZone(secondsFromGMT: 0)!
