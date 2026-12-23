@@ -70,11 +70,7 @@ actor ExpenseRepository: ModelActor {
         let categories = try categoryIndex()
         let latest = try modelContext.fetch(latestDescriptor).map { ExpenseDTO($0, categories: categories) }
 
-        var anyDescriptor = FetchDescriptor<Expense>()
-        anyDescriptor.fetchLimit = 1
-        let hasAny = try !modelContext.fetchIdentifiers(anyDescriptor).isEmpty
-
-        return SideResult(latest: latest, hasAnyExpenses: hasAny, monthTotal: try monthTotal(now: now, calendar: calendar))
+        return SideResult(latest: latest, hasAnyExpenses: !latest.isEmpty, monthTotal: try monthTotal(now: now, calendar: calendar))
     }
 
     func monthTotal(now: Date = .now, calendar: Calendar = .current) throws -> Decimal {

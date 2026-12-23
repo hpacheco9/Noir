@@ -13,7 +13,7 @@ struct ContentView: View {
     @Environment(MainViewModel.self) private var viewModel
 
     @State private var expensePendingDeletion: ExpenseDTO?
-    @State private var isDueErrorPresented = false
+    @State private var isErrorPresented = false
 
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
@@ -73,15 +73,13 @@ struct ContentView: View {
                 expensePendingDeletion = nil
             }
             Button(String(localized: L10n.Shared.delete), role: .destructive) {
-                withAnimation {
-                    expensePendingDeletion = nil
-                    Task { await viewModel.delete(id: expense.id) }
-                }
+                expensePendingDeletion = nil
+                delete(expense)
             }
         } message: { _ in
             Text(L10n.ExpenseDeletion.message)
         }
-        .alert(Text(L10n.Categories.errorTitle), isPresented: $isDueErrorPresented) {
+        .alert(Text(L10n.Categories.errorTitle), isPresented: $isErrorPresented) {
             Button(String(localized: L10n.Shared.ok), role: .cancel) {}
         } message: {
             Text(L10n.Shared.unexpectedError)
@@ -192,7 +190,18 @@ struct ContentView: View {
                 Haptics.play(success)
             } catch {
                 Haptics.play(.error)
-                isDueErrorPresented = true
+                isErrorPresented = true
+            }
+        }
+    }
+
+    private func delete(_ expense: ExpenseDTO) {
+        Task {
+            do {
+                try await viewModel.delete(id: expense.id)
+            } catch {
+                Haptics.play(.error)
+                isErrorPresented = true
             }
         }
     }
