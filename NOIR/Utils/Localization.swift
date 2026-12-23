@@ -411,16 +411,6 @@ enum L10n {
         static let chartAmount: LocalizedStringResource = "spending_overview.chart_amount"
     }
 
-    enum BudgetSummary {
-        static func left(_ left: String, of budget: String) -> LocalizedStringResource {
-            "budget_summary.left \(left) \(budget)"
-        }
-
-        static func over(_ amount: String) -> LocalizedStringResource {
-            "budget_summary.over \(amount)"
-        }
-    }
-
     enum AppIntent {
         // Title, description and parameter names are literal keys in `AddExpenseIntent` (App Intents metadata must
         // be literals), still translated in Localizable.xcstrings; only the runtime messages need constants.

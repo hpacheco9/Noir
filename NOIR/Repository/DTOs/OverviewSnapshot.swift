@@ -12,15 +12,13 @@ nonisolated struct OverviewSnapshot: Sendable, Equatable {
     let total: Decimal
     let latest: [ExpenseDTO]
     let hasAnyExpenses: Bool
-    let monthTotal: Decimal
 
     nonisolated init(period: SpendingPeriod, points: [SpendingDataPoint], total: Decimal,
-                     latest: [ExpenseDTO], hasAnyExpenses: Bool, monthTotal: Decimal) {
+                     latest: [ExpenseDTO], hasAnyExpenses: Bool) {
         self.period = period
         self.points = points
         self.total = total
         self.latest = latest
         self.hasAnyExpenses = hasAnyExpenses
-        self.monthTotal = monthTotal
     }
 }

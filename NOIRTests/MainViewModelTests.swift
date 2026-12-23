@@ -32,7 +32,7 @@ final class MainViewModelTests {
 
     private static func snapshot(_ period: SpendingPeriod, total: Decimal, hasAnyExpenses: Bool = true) -> OverviewSnapshot {
         OverviewSnapshot(
-            period: period, points: [], total: total, latest: [], hasAnyExpenses: hasAnyExpenses, monthTotal: 0
+            period: period, points: [], total: total, latest: [], hasAnyExpenses: hasAnyExpenses
         )
     }
 

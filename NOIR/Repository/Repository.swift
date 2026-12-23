@@ -55,13 +55,9 @@ actor ExpenseRepository: ModelActor {
         return ChartResult(points: layout.points(from: sums), total: sums.reduce(0, +))
     }
 
-    /// The rest of the Home screen: newest rows (no date filter), the empty-state check and this month's total (the budget).
+    /// The rest of the Home screen: newest rows (no date filter) and the empty-state check.
     /// Meant for a second repository instance so it runs in parallel with `overviewChart`.
-    func overviewSide(
-        now: Date = .now,
-        latestLimit: Int = 5,
-        calendar: Calendar = .current
-    ) throws -> SideResult {
+    func overviewSide(latestLimit: Int = 5) throws -> SideResult {
         var latestDescriptor = FetchDescriptor<Expense>(
             sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
@@ -70,9 +66,10 @@ actor ExpenseRepository: ModelActor {
         let categories = try categoryIndex()
         let latest = try modelContext.fetch(latestDescriptor).map { ExpenseDTO($0, categories: categories) }
 
-        return SideResult(latest: latest, hasAnyExpenses: !latest.isEmpty, monthTotal: try monthTotal(now: now, calendar: calendar))
+        return SideResult(latest: latest, hasAnyExpenses: !latest.isEmpty)
     }
 
+    /// For the widget and the budget alerts.
     func monthTotal(now: Date = .now, calendar: Calendar = .current) throws -> Decimal {
         guard let month = SpendingPeriod.month.dateInterval(calendar: calendar, now: now) else { return 0 }
         var descriptor = FetchDescriptor<Expense>(predicate: Self.datePredicate(month))

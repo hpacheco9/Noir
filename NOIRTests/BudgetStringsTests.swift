@@ -18,11 +18,7 @@ struct BudgetStringsTests {
 
     @Test(arguments: languages)
     func amountMessagesKeepTheirAmounts(language: String) throws {
-        let left = try localized(L10n.BudgetSummary.left("%@", of: "%@").key, language: language)
-        let over = try localized(L10n.BudgetSummary.over("%@").key, language: language)
         let body = try localized(L10n.Notification.budgetBody(spent: "%@", budget: "%@").key, language: language)
-        #expect(left.contains("%1$@") && left.contains("%2$@"), "\(language): \(left)")
-        #expect(over.contains("%@"), "\(language): \(over)")
         #expect(body.contains("%1$@") && body.contains("%2$@"), "\(language): \(body)")
     }
 }
