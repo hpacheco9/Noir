@@ -18,13 +18,13 @@ struct SavedCardsTests {
         )
     }
 
-    /// Rows created one second apart in `cards` order, so "first seen" is the first in the list.
+    /// Rows dated and created one second apart in `cards` order, so "first seen" is the first in the list.
     private func insert(_ cards: [String], into container: ModelContainer) throws {
         let context = ModelContext(container)
         let start = Date(timeIntervalSince1970: 1_000_000)
         for (offset, card) in cards.enumerated() {
             context.insert(Expense(
-                amount: 1, name: "row \(offset)", date: start, category: .food, card: card,
+                amount: 1, name: "row \(offset)", date: start.addingTimeInterval(TimeInterval(offset)), category: .food, card: card,
                 createdAt: start.addingTimeInterval(TimeInterval(offset))
             ))
         }
@@ -65,6 +65,33 @@ struct SavedCardsTests {
 
             let cards = try await ExpenseRepository(modelContainer: container).fetchCards()
             #expect(cards == ["Amex", "Visa", "Revolut"])
+        }
+    }
+
+    @Test func onlyTheLatestExpensesRankTheCards() async throws {
+        try await withIsolatedCards {
+            let container = try makeContainer()
+            let context = ModelContext(container)
+            let start = Date(timeIntervalSince1970: 1_000_000)
+            // The old card has more expenses in total, the new one more among the latest.
+            for index in 0..<(SavedCards.rankedExpenses * 2) {
+                let card = index < SavedCards.rankedExpenses + 50 ? "Old" : "New"
+                context.insert(Expense(
+                    amount: 1, name: "row", date: start.addingTimeInterval(TimeInterval(index)), category: .food, card: card
+                ))
+            }
+            try context.save()
+
+            #expect(try await ExpenseRepository(modelContainer: container).fetchCards() == ["New", "Old"])
+        }
+    }
+
+    @Test func aCardOnlyOldExpensesHaveStaysInTheList() async throws {
+        try await withIsolatedCards {
+            SavedCards.remember("Old")
+            let container = try makeContainer()
+            try insert(["Old"] + Array(repeating: "New", count: SavedCards.rankedExpenses), into: container)
+            #expect(try await ExpenseRepository(modelContainer: container).fetchCards() == ["New", "Old"])
         }
     }
 

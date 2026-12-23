@@ -8,6 +8,7 @@ import SwiftData
 
 nonisolated enum SavedCards {
     static let storageKey = "cards.saved"
+    static let rankedExpenses = 200
     @TaskLocal static var suiteName: String?
     private static var defaults: UserDefaults { suiteName.flatMap(UserDefaults.init(suiteName:)) ?? .standard }
 
@@ -28,10 +29,14 @@ nonisolated enum SavedCards {
     }
 
     static func fetch(in context: ModelContext) throws -> [String] {
+        // The latest rows are enough to rank the cards by use, whatever the size of the history. Cards only older rows
+        // have stay in the list: every saved expense remembers its card.
         var descriptor = FetchDescriptor<Expense>(
-            predicate: #Predicate { $0.card != "" }
+            predicate: #Predicate { $0.card != "" },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
         descriptor.propertiesToFetch = [\.card]
+        descriptor.fetchLimit = rankedExpenses
         return make(
             from: try context.fetch(descriptor).map(\.card),
             remembered: defaults.stringArray(forKey: storageKey) ?? []

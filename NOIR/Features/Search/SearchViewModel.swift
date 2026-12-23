@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 import Observation
 import SwiftData
@@ -16,12 +15,11 @@ final class SearchViewModel {
     let repository: ExpenseRepositoryProvider
     let pageSize = 50
 
-    var query = "" {
-        didSet { querySubject.send(query) }
-    }
+    var query = ""
 
     private(set) var sections: [DaySection] = []
-    private(set) var isLoading = false
+    /// True only until the first search ends, so the list doesn't open on the empty state.
+    private(set) var isLoading = true
     private(set) var hasMore = true
     var errorMessage: String?
 
@@ -30,9 +28,6 @@ final class SearchViewModel {
     private var isLoadingMore = false
     private var requestID = UUID()
     private let calendar: Calendar
-
-    @ObservationIgnored private let querySubject = PassthroughSubject<String, Never>()
-    @ObservationIgnored private var subscriptions = Set<AnyCancellable>()
 
     typealias Deleter = @Sendable (PersistentIdentifier) async throws -> Void
     private let deleteExpense: Deleter
@@ -44,32 +39,28 @@ final class SearchViewModel {
             try await repository.perform { try await $0.delete(id: id) }
         }
         self.calendar = calendar
-        querySubject
-            .removeDuplicates()
-            .debounce(for: .milliseconds(150), scheduler: DispatchQueue.main)
-            .sink { [weak self] text in
-                Task { await self?.search(text) }
-            }
-            .store(in: &subscriptions)
     }
 
+    /// A new text starts from the first page. The same text (back on the tab, an expense changed) reloads as many
+    /// rows as were loaded, so the list keeps its place.
     func search(_ text: String) async {
         let id = UUID()
         requestID = id
         isLoadingMore = false
         errorMessage = nil
+        let limit = text == loadedQuery ? max(loadedExpenses.count, pageSize) : pageSize
 
         do {
-            let expenses = try await repository.perform { [pageSize] in
-                try await $0.fetchPage(query: text, offset: 0, limit: pageSize)
-            }
+            let expenses = try await repository.perform { try await $0.fetchPage(query: text, offset: 0, limit: limit) }
             guard requestID == id else { return }
+            isLoading = false
             loadedQuery = text
             loadedExpenses = expenses
-            hasMore = expenses.count == pageSize
+            hasMore = expenses.count == limit
             rebuildSections()
         } catch {
             guard requestID == id else { return }
+            isLoading = false
             loadedExpenses = []
             sections = []
             errorMessage = error.localizedDescription
