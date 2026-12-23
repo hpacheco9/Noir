@@ -12,12 +12,9 @@ nonisolated struct BudgetProgress: Equatable, Sendable {
 
     var isOver: Bool { over > 0 }
 
-    var wholeLeft: Decimal { Self.rounded(left, scale: 0, .down) }
-    var wholeOver: Decimal { Self.rounded(over, scale: 0, .up) }
-
     init?(total: Decimal, budget: Double) {
         guard budget.isFinite, budget > 0 else { return nil }
-        // Sums of Decimal(Double) carry ~1e-17 of noise that floor/ceil would turn into a whole unit.
+        // Sums of Decimal(Double) carry ~1e-17 of noise, enough to read as over a budget spent exactly.
         let spent = Self.rounded(total, scale: 2, .plain)
         let budgetAmount = Self.rounded(Decimal(budget), scale: 2, .plain)
         guard budgetAmount > 0 else { return nil }

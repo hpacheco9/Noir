@@ -9,7 +9,7 @@ import SwiftData
 @testable import NOIR
 
 extension CategoryBreakdownRepositoryTests {
-    // `overviewSide`: this month's total (the budget), the latest rows and the empty-state check.
+    // `overviewSide`: the latest rows and the empty-state check. `monthTotal`: the widget and the budget alerts.
     // In-memory store, rows inserted straight into a `ModelContext`.
     @Suite
     struct OverviewSideRepositoryTests {
@@ -36,7 +36,7 @@ extension CategoryBreakdownRepositoryTests {
 
         private func side(_ container: ModelContainer, latestLimit: Int = 5) async throws -> SideResult {
             try await ExpenseRepository(modelContainer: container)
-                .overviewSide(now: now, latestLimit: latestLimit, calendar: calendar)
+                .overviewSide(latestLimit: latestLimit)
         }
 
         private func insert(_ rows: [(amount: Double, date: Date)], into container: ModelContainer) throws {
@@ -59,7 +59,7 @@ extension CategoryBreakdownRepositoryTests {
                 (10_000, date(2025, 10, 15)),
             ], into: container)
 
-            #expect(try await side(container).monthTotal == 15)
+            #expect(try await ExpenseRepository(modelContainer: container).monthTotal(now: now, calendar: calendar) == 15)
         }
 
         // MARK: The rest of the side load
@@ -79,7 +79,6 @@ extension CategoryBreakdownRepositoryTests {
             let result = try await side(try makeContainer())
             #expect(result.latest.isEmpty)
             #expect(!result.hasAnyExpenses)
-            #expect(result.monthTotal == 0)
         }
 
         // Home keeps one repository for its whole life, so a re-read must see edits made through another context.
@@ -91,8 +90,7 @@ extension CategoryBreakdownRepositoryTests {
             try writer.save()
 
             let repository = ExpenseRepository(modelContainer: container)
-            let first = try await repository.overviewSide(now: now, calendar: calendar)
-            #expect(first.monthTotal == 10)
+            let first = try await repository.overviewSide()
             #expect(first.latest.first?.amount == 10)
 
             let editor = ModelContext(container)
@@ -101,8 +99,7 @@ extension CategoryBreakdownRepositoryTests {
             row.amount = 25
             try editor.save()
 
-            let second = try await repository.overviewSide(now: now, calendar: calendar)
-            #expect(second.monthTotal == 25)
+            let second = try await repository.overviewSide()
             #expect(second.latest.first?.amount == 25)
         }
     }

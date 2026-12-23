@@ -55,9 +55,7 @@ final class MainViewModel {
         period = defaults.string(forKey: Self.periodStorageKey).flatMap(SpendingPeriod.init) ?? .day
         self.loader = loader ?? { period, now in
             async let chartLoad = repository.perform { try await $0.overviewChart(period: period, now: now) }
-            async let sideLoad = sideRepository.perform {
-                try await $0.overviewSide(now: now, latestLimit: latestLimit)
-            }
+            async let sideLoad = sideRepository.perform { try await $0.overviewSide(latestLimit: latestLimit) }
 
             let chart = try await chartLoad
             let side = try await sideLoad
@@ -66,8 +64,7 @@ final class MainViewModel {
                 points: chart.points,
                 total: chart.total,
                 latest: side.latest,
-                hasAnyExpenses: side.hasAnyExpenses,
-                monthTotal: side.monthTotal
+                hasAnyExpenses: side.hasAnyExpenses
             )
         }
     }
