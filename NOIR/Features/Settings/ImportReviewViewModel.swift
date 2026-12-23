@@ -238,8 +238,10 @@ final class ImportReviewViewModel {
         }
     }
 
-    // How each choice would read, from the first date that reads differently in them.
+    // How each choice would read, from the first date that reads differently in them. With one format there is no
+    // choice to show.
     private func makeDateSamples() -> [ImportDateFormat: String] {
+        guard parsed.isAmbiguous else { return [:] }
         let formats = parsed.dateFormats
         let record = parsed.records.first { record in
             Set(formats.map { $0.date(from: record.dateText, timeZone: parsed.timeZone) }).count > 1

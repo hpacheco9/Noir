@@ -44,10 +44,7 @@ final class Expense {
         category: ExpenseCategory,
         expenseDescription: String = "",
         card: String = "",
-        createdAt: Date = .now,
-        latitude: Double? = nil,
-        longitude: Double? = nil,
-        locationName: String? = nil
+        createdAt: Date = .now
     ) {
         self.id = id
         self.amount = amount

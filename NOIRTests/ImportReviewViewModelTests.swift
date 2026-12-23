@@ -195,6 +195,8 @@ extension CategoryBreakdownRepositoryTests {
         @Test func aFormatWithNoAmbiguityOffersNoChoice() async throws {
             let viewModel = try makeViewModel("Date,Amount\n13/03/2026,1\n", container: try makeContainer())
             #expect(!viewModel.parsed.isAmbiguous)
+            await viewModel.load()
+            #expect(viewModel.sample(for: viewModel.dateFormat).isEmpty)
         }
 
         @Test func previewShowsTheFirstFiveRowsWithTheCategoryTheyWouldGet() async throws {
