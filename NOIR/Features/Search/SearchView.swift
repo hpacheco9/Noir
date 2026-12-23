@@ -24,7 +24,10 @@ struct SearchView: View {
             text: $viewModel.query,
             prompt: Text(L10n.SearchView.prompt)
         )
-        .task {
+        .task(id: viewModel.query) {
+            // Waits for a pause in the typing; the next letter cancels this task.
+            if !viewModel.query.isEmpty { try? await Task.sleep(for: .milliseconds(150)) }
+            guard !Task.isCancelled else { return }
             await viewModel.search(viewModel.query)
         }
         .onReceive(NotificationCenter.default.publisher(for: .expensesDidChange)) { _ in
