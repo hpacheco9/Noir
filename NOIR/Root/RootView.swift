@@ -26,10 +26,6 @@ struct RootView: View {
         self.mainViewModel = mainViewModel
     }
 
-    private var searchRole: TabRole {
-        if #available(iOS 27, *) { .prominent } else { .search }
-    }
-
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab(value: RootTab.home) {
@@ -61,7 +57,7 @@ struct RootView: View {
                 .environment(\.symbolVariants, .none)
             }
 
-            Tab(value: RootTab.search, role: .search) {
+            Tab(value: RootTab.search) {
                 CoordinatorView {
                     SearchView(viewModel: searchViewModel)
                 }
@@ -72,11 +68,11 @@ struct RootView: View {
                 } icon: {
                     Image(systemName: AssetName.System.search)
                 }
+                .environment(\.symbolVariants, .none)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewSearchActivation(.searchTabSelection)
         .tint(.primary)
         .onChange(of: addExpenseRequest.isPending, initial: true) { _, isPending in
             if isPending { openAddExpense() }

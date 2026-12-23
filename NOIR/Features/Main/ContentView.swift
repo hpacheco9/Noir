@@ -89,10 +89,12 @@ struct ContentView: View {
                 ProfileAvatarButton()
             }
 
-            ToolbarItemGroup(placement: .confirmationAction) {
-                addExpenseButton
+            ToolbarItem(placement: .confirmationAction) {
                 periodFilterMenu
             }
+        }
+        .safeAreaInset(edge: .bottom, alignment: .trailing) {
+            addExpenseButton
         }
     }
 
@@ -267,16 +269,28 @@ struct ContentView: View {
         ))
     }
 
+    // Black in light mode, white in dark mode.
     private var addExpenseButton: some View {
         Button {
             router.presentAddExpense()
             Haptics.play(.tap)
         } label: {
-            Image(systemName: AssetName.System.add)
+            Label {
+                Text(L10n.AddExpenseView.createTitle)
+            } icon: {
+                Image(systemName: AssetName.System.add)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Color(uiColor: .systemBackground))
+            }
+            .labelStyle(.iconOnly)
+            .frame(width: 44, height: 44)
         }
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.circle)
+        .tint(.primary)
+        .padding(.trailing)
+        .padding(.bottom, 8)
     }
-    
-    
 }
 
 #Preview {
