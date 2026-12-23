@@ -7707,55 +7707,55 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tryk på + øverst for at tilføje din første udgift"
+            "value" : "Tryk på + for at tilføje din første udgift"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippe oben auf +, um deine erste Ausgabe hinzuzufügen"
+            "value" : "Tippe auf +, um deine erste Ausgabe hinzuzufügen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap the + button above to add your first expense"
+            "value" : "Tap + to add your first expense"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca el botón + de arriba para registrar tu primer gasto"
+            "value" : "Toca + para registrar tu primer gasto"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lisää ensimmäinen kulusi napauttamalla yllä olevaa +-painiketta"
+            "value" : "Lisää ensimmäinen kulusi napauttamalla +"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuie sur + en haut pour ajouter ta première dépense"
+            "value" : "Appuie sur + pour ajouter ta première dépense"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trykk på +-knappen over for å legge til din første utgift"
+            "value" : "Trykk på + for å legge til din første utgift"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toque no botão + acima para adicionar sua primeira despesa"
+            "value" : "Toque em + para adicionar sua primeira despesa"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toque no botão + acima para adicionar a sua primeira despesa"
+            "value" : "Toque em + para adicionar a sua primeira despesa"
           }
         }
       }
